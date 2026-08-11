@@ -215,19 +215,22 @@ namespace RadioControlMod
 
                 // The HUD layer has no hook of its own, so the label is drawn by
                 // appending to the method the game draws its own overlay from.
-                MethodInfo gameLoopDraw = AccessTools.Method(
+                // DrawIngameOverlayItems rather than Draw: the game calls it only
+                // while unpaused, which is why the run timer disappears behind the
+                // pause menu, and the label should behave the same way.
+                MethodInfo overlayDraw = AccessTools.Method(
                     typeof(JumpKing.GameManager.GameLoop),
-                    "Draw"
+                    "DrawIngameOverlayItems"
                 );
-                MethodInfo gameLoopDrawPostfix = AccessTools.Method(
+                MethodInfo overlayDrawPostfix = AccessTools.Method(
                     typeof(GameLoopDrawPatch),
                     "Postfix"
                 );
-                if (gameLoopDraw != null && gameLoopDrawPostfix != null)
+                if (overlayDraw != null && overlayDrawPostfix != null)
                 {
                     _harmony.Patch(
-                        gameLoopDraw,
-                        postfix: new HarmonyMethod(gameLoopDrawPostfix)
+                        overlayDraw,
+                        postfix: new HarmonyMethod(overlayDrawPostfix)
                     );
                 }
             }
@@ -360,8 +363,9 @@ namespace RadioControlMod
     }
 
     /// <summary>
-    /// Draws the mode label alongside the game's own HUD, so split screen shows
-    /// it once for the window rather than once per player view.
+    /// Draws the mode label alongside the game's own in-game overlay, so split
+    /// screen shows it once for the window rather than once per player view, and
+    /// so it hides behind the pause menu exactly as the run timer does.
     /// </summary>
     internal static class GameLoopDrawPatch
     {
