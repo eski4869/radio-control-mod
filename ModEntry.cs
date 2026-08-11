@@ -50,7 +50,6 @@ namespace RadioControlMod
             BrokerCommandClient.Register(MenuCommandTarget);
             EskiUiClient.Resolve();
             PlayerResolver.ResolveProvider();
-            RadioControlOverlay.EnsureAdded();
         }
 
         [OnLevelEnd]
@@ -213,6 +212,24 @@ namespace RadioControlMod
                     getPressedInputState,
                     postfix: new HarmonyMethod(pressedInputStatePostfix)
                 );
+
+                // The HUD layer has no hook of its own, so the label is drawn by
+                // appending to the method the game draws its own overlay from.
+                MethodInfo gameLoopDraw = AccessTools.Method(
+                    typeof(JumpKing.GameManager.GameLoop),
+                    "Draw"
+                );
+                MethodInfo gameLoopDrawPostfix = AccessTools.Method(
+                    typeof(GameLoopDrawPatch),
+                    "Postfix"
+                );
+                if (gameLoopDraw != null && gameLoopDrawPostfix != null)
+                {
+                    _harmony.Patch(
+                        gameLoopDraw,
+                        postfix: new HarmonyMethod(gameLoopDrawPostfix)
+                    );
+                }
             }
             catch (Exception ex)
             {
@@ -339,6 +356,18 @@ namespace RadioControlMod
         {
             MenuControlRuntime.BeginFrame();
             RadioControlRuntime.UpdateInputFrame();
+        }
+    }
+
+    /// <summary>
+    /// Draws the mode label alongside the game's own HUD, so split screen shows
+    /// it once for the window rather than once per player view.
+    /// </summary>
+    internal static class GameLoopDrawPatch
+    {
+        public static void Postfix()
+        {
+            RadioControlOverlay.Draw();
         }
     }
 
@@ -1074,32 +1103,24 @@ namespace RadioControlMod
         }
     }
 
-    public sealed class RadioControlOverlay : Entity, IForeground
+    /// <summary>
+    /// The mode label, drawn as part of the game's own HUD.
+    ///
+    /// It used to be an <see cref="IForeground" /> entity, which put it in the
+    /// world drawing layer. That layer is drawn once per player in split screen,
+    /// because overlays anchored to a player have to follow that player's camera,
+    /// so the label appeared once per view. The run timer next to it did not,
+    /// because the base game draws that from <c>GameLoop.Draw</c> - the screen
+    /// space layer, drawn once for the whole window.
+    ///
+    /// This is fixed text at fixed coordinates, so it belongs in the same layer
+    /// as the timer. Reaching that layer means a Harmony postfix: the game
+    /// offers no hook there, which is exactly why Tower Counter hangs its own
+    /// overlay off the same method.
+    /// </summary>
+    public static class RadioControlOverlay
     {
-        private static RadioControlOverlay _instance;
-
-        public static void EnsureAdded()
-        {
-            if (EntityManager.instance == null)
-            {
-                return;
-            }
-
-            if (_instance != null && _instance.IsAlive)
-            {
-                return;
-            }
-
-            _instance = new RadioControlOverlay();
-            EntityManager.instance.AddObject(_instance);
-        }
-
-        public void ForegroundDraw()
-        {
-            DrawRajikonMode();
-        }
-
-        private void DrawRajikonMode()
+        public static void Draw()
         {
             if (!ModEntry.IsEnabled)
             {
@@ -1120,14 +1141,6 @@ namespace RadioControlMod
                 Vector2.Zero,
                 true
             );
-        }
-
-        protected override void OnDestroy()
-        {
-            if (ReferenceEquals(_instance, this))
-            {
-                _instance = null;
-            }
         }
 
         private static SpriteFont GetFont()
