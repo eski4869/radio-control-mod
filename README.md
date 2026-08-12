@@ -103,7 +103,22 @@ http://127.0.0.1:8081/command?target=menu_control&command=jump
 http://127.0.0.1:8081/command?target=menu_control&command=esc
 http://127.0.0.1:8081/command?target=menu_control&command=pause
 http://127.0.0.1:8081/command?target=menu_control&command=cancel
+http://127.0.0.1:8081/command?target=menu_control&command=restart
+http://127.0.0.1:8081/command?target=menu_control&command=skip_ending
 ```
+
+`restart` works during play, not only in menus, and abandons the current run the
+same way the restart shortcut on the controller does. Two things follow from
+that. The base game ignores it until the save has won at least once, so on a
+fresh save it does nothing. And this target carries no `user`, so anyone who can
+reach the broker can end the run — the same as the existing `esc` and `pause`
+commands, but with more to lose.
+
+`skip_ending` skips the end credits. The game skips them when pause is held for
+more than sixty consecutive frames, so one command holds it for seventy-five
+rather than needing the sender to repeat it. It holds the pad's *held* state,
+which is what the credits check reads; the pause menu toggles off the *pressed*
+state, so this does not open it.
 
 ## Settings
 
