@@ -350,6 +350,7 @@ namespace RadioControlMod
         public static void Postfix(ref PadState __result)
         {
             RadioVirtualInput.ApplyGlobalHeld(ref __result);
+            MenuControlRuntime.ApplyHeld(ref __result);
         }
     }
 
@@ -408,10 +409,23 @@ namespace RadioControlMod
 
     internal static class MenuControlRuntime
     {
+        /// <summary>
+        /// Skipping the credits needs pause held for more than sixty consecutive
+        /// frames, and the counter resets the moment it lets go, so this holds it
+        /// a little longer than the game asks for.
+        /// </summary>
+        private const int SkipEndingHoldFrames = 75;
+
         private static string _command;
+        private static int _holdFrames;
 
         public static void BeginFrame()
         {
+            if (_holdFrames > 0)
+            {
+                _holdFrames--;
+            }
+
             _command = null;
             BrokerCommandClient.Register(ModEntry.MenuCommandTarget);
 
@@ -462,6 +476,33 @@ namespace RadioControlMod
                 case "cancel":
                     state.cancel = true;
                     break;
+                case "restart":
+                    // Works during play, not just in menus: GameLoop reads this
+                    // every frame. The base game ignores it until the save has
+                    // won at least once, which is its own rule, not one this mod
+                    // should route around.
+                    state.restart = true;
+                    break;
+                case "skip_ending":
+                    _holdFrames = SkipEndingHoldFrames;
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Holds pause for the credits skip.
+        ///
+        /// SkipCredits reads the held pad state, not the pressed one, and wants
+        /// more than sixty consecutive frames of it - which one queued command
+        /// cannot provide, since each is consumed by a single frame. Holding it
+        /// here does not open the pause menu: PauseManager toggles off
+        /// MenuController, and that snapshots the *pressed* state.
+        /// </summary>
+        public static void ApplyHeld(ref PadState state)
+        {
+            if (_holdFrames > 0)
+            {
+                state.pause = true;
             }
         }
     }
