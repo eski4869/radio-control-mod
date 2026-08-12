@@ -50,6 +50,7 @@ namespace RadioControlMod
             BrokerCommandClient.Register(MenuCommandTarget);
             EskiUiClient.Resolve();
             PlayerResolver.ResolveProvider();
+            RadioControlRuntime.BeginRun();
         }
 
         [OnLevelEnd]
@@ -419,6 +420,24 @@ namespace RadioControlMod
         private static string _command;
         private static int _holdFrames;
 
+        /// <summary>
+        /// Drops menu presses queued before the run started, and any credits
+        /// hold still counting down, so neither carries into it.
+        /// </summary>
+        public static void DiscardPending()
+        {
+            _command = null;
+            _holdFrames = 0;
+
+            IReadOnlyDictionary<string, string> ignored;
+            while (BrokerCommandClient.TryDequeue(
+                ModEntry.MenuCommandTarget,
+                out ignored
+            ))
+            {
+            }
+        }
+
         public static void BeginFrame()
         {
             if (_holdFrames > 0)
@@ -477,16 +496,47 @@ namespace RadioControlMod
                     state.cancel = true;
                     break;
                 case "restart":
-                    // Works during play, not just in menus: GameLoop reads this
-                    // every frame. The base game ignores it until the save has
-                    // won at least once, which is its own rule, not one this mod
-                    // should route around.
+                    // During play: GameLoop reads this flag every frame. The base
+                    // game ignores it until the save has won at least once, which
+                    // is its own rule, not one this mod should route around.
                     state.restart = true;
+                    RestartFromEndScreen(ref state);
                     break;
                 case "skip_ending":
                     _holdFrames = SkipEndingHoldFrames;
                     break;
             }
+        }
+
+        /// <summary>
+        /// Restarts from the screens that follow a cleared run, where the
+        /// in-game shortcut no longer applies because the run is already over.
+        ///
+        /// The game has its own route for this: the title screen checks
+        /// <c>m_restart_state</c> when it builds, and skips straight into a new
+        /// run instead of showing the menu. That is what the pause menu's own
+        /// Restart sets. Setting it here and pressing something to dismiss the
+        /// results - the stats screen ends on any input - lands in the same
+        /// place, without reproducing what the title screen does.
+        ///
+        /// Only outside a run. During play the player entity still exists and
+        /// the flag above is the right path.
+        /// </summary>
+        private static void RestartFromEndScreen(ref PadState state)
+        {
+            if (EntityManager.instance == null ||
+                EntityManager.instance.Find<PlayerEntity>() != null)
+            {
+                return;
+            }
+
+            if (Game1.instance == null || Game1.instance.m_game == null)
+            {
+                return;
+            }
+
+            Game1.instance.m_game.m_restart_state = true;
+            state.confirm = true;
         }
 
         /// <summary>
@@ -963,6 +1013,24 @@ namespace RadioControlMod
                 Channels[i].Stop();
             }
             Channels.Clear();
+        }
+
+        /// <summary>
+        /// Clears everything a previous run left behind, including whatever the
+        /// broker is still holding.
+        ///
+        /// Stopping at the end of a run only empties this mod's own queues. The
+        /// broker keeps its own, drained one command per frame, so anything sent
+        /// during the ending, the results, or while sitting on the title screen
+        /// survived and started driving the player as soon as the next run
+        /// began. Draining at the start of a run rather than the end is what
+        /// catches the commands that arrived in between.
+        /// </summary>
+        public static void BeginRun()
+        {
+            Stop();
+            DiscardPendingCommands();
+            MenuControlRuntime.DiscardPending();
         }
 
         public static void ShowConfigurationError(string error)
