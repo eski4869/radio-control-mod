@@ -114,6 +114,12 @@ fresh save it does nothing. And this target carries no `user`, so anyone who can
 reach the broker can end the run — the same as the existing `esc` and `pause`
 commands, but with more to lose.
 
+It also works once a run is over — the ending and the results screen — where the
+in-game shortcut no longer applies. There it takes the game's own route instead:
+the title screen starts a new run directly when `m_restart_state` is set, which
+is what the pause menu's Restart sets, so the command sets that and dismisses the
+results.
+
 `skip_ending` skips the end credits. The game skips them when pause is held for
 more than sixty consecutive frames, so one command holds it for seventy-five
 rather than needing the sender to repeat it. It holds the pad's *held* state,
