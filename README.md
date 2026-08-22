@@ -50,6 +50,39 @@ jr35 w10 l5 w2 j20
 jr35w10l5w2j20
 ```
 
+### Why the default is 35
+
+A full jump charges for 36 frames, and each step is followed by one frame with
+every input released, so `j` holds for 35 and the release frame completes the
+charge. The game auto-fires the moment the charge is full, so no release timing
+is needed.
+
+**That exactness is what makes a splat come up short.** A splatted player stays
+down until any input arrives, and the frame that input lands on is spent leaving
+the splat — the jump node does not run at all that frame. So `j` from a splat
+charges 35 frames instead of 36:
+
+| From | Charged frames | Strength | Height |
+| --- | --- | --- | --- |
+| Normal ground | 36 | 1.00 | 148.6 px |
+| A splat | 35 | 0.972 | 140.5 px |
+
+Eight pixels — one block — which is enough to miss a ledge that a person clears
+by holding the button a moment longer. A person never notices, because they hold
+past the cap and the game fires at full strength on the next frame.
+
+**Use `j36` (or `jl36` / `jr36`) when starting from a splat.** It is 1.00 from
+either state: on normal ground it simply fires one frame earlier.
+
+The base-game behaviour behind this is written up in `jump-king-internals` under
+`docs/splat-and-charge.md`.
+
+> **Only the default is exempt from jump variance.** `JumpFrameLaplaceAlpha`
+> is applied to any jump with an explicit frame count, so with variance enabled
+> `j36` becomes 36 give or take — and the splat jump goes back to occasionally
+> falling short. Keep `JumpFrameLaplaceAlpha` at `0.0` when frame-exact jumps
+> matter.
+
 ## Processing Pipeline
 
 A received command passes through five phases before it becomes game input.
@@ -139,7 +172,10 @@ state, so this does not open it.
 ```
 
 `JumpFrameLaplaceAlpha` controls jump-frame variance for `j`, `jr`, and `jl`.
-`35` frames stays exact.
+**Only the default 35 stays exact** — the exemption is written as "the frame
+count equals the default", so writing `j35` out in full is exempt too, while any
+other count is not. `0.0` disables variance entirely, which is what frame-exact
+work such as a splat jump (`j36`, see [Command Format](#command-format)) needs.
 
 `Radio Control` and `Radio Debug` can be toggled from the main menu or pause menu.
 When EskiUI is installed, Radio Control sends status and error notifications through
