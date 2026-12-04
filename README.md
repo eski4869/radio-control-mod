@@ -210,3 +210,22 @@ The tests cover lexer command boundaries, semantic validation, generated input f
 ```text
 dotnet test RadioControlMod.Tests/RadioControlMod.Tests.csproj
 ```
+
+## TAS demo while nobody drives (experimental, branch `idle-tas-demo`)
+
+When no radio command has been accepted for a while (15 minutes by default),
+the king is put at the level's start and a TAS movie plays, frame by frame,
+starting over just before the babe so the ending never triggers. The next
+command the radio accepts stops it at once; ordinary chat does not, since
+only commands that parse reach the radio. The king then goes back to where
+he stood when the demo began (`resume=restore`), or stays where the demo left
+him (`resume=stay`). A gold "TAS demo" label shows while it plays.
+
+It is off unless `eski4869.RadioControlMod.IdleDemo.txt` sits next to the
+DLL; `eski4869.RadioControlMod.IdleDemo.example.txt` shows its keys. The
+movie comes from the TAS tools in jump-king-mod-workspace (`tools/tas`), is
+exact from a new game's state, and plays only on the level whose title the
+file names. The demo starts only while the king stands still out of water
+with no command queued, so nothing from before carries into the movie. The
+attempt's clock is not reset, which matters only on screens with a swinging
+wind; the movie for Japan Tour has none.

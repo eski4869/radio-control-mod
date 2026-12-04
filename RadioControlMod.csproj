@@ -52,6 +52,7 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="IdleDemo.cs" />
     <Compile Include="ModEntry.cs" />
     <Compile Include="PlayerResolver.cs" />
     <Compile Include="RadioCommandCompiler.cs" />

@@ -352,6 +352,7 @@ namespace RadioControlMod
         {
             RadioVirtualInput.ApplyGlobalHeld(ref __result);
             MenuControlRuntime.ApplyHeld(ref __result);
+            IdleDemo.ApplyHeld(ref __result);
         }
     }
 
@@ -361,6 +362,7 @@ namespace RadioControlMod
         {
             MenuControlRuntime.BeginFrame();
             RadioControlRuntime.UpdateInputFrame();
+            IdleDemo.BeginFrame();
         }
     }
 
@@ -383,6 +385,7 @@ namespace RadioControlMod
         {
             MenuControlRuntime.ApplyPressed(ref __result);
             RadioVirtualInput.ApplyGlobalPressed(ref __result);
+            IdleDemo.ApplyPressed(ref __result);
         }
     }
 
@@ -394,6 +397,7 @@ namespace RadioControlMod
         )
         {
             RadioVirtualInput.ApplyHeld(__instance, ref __result);
+            IdleDemo.ApplyHeld(ref __result);
         }
     }
 
@@ -405,6 +409,7 @@ namespace RadioControlMod
         )
         {
             RadioVirtualInput.ApplyPressed(__instance, ref __result);
+            IdleDemo.ApplyPressed(ref __result);
         }
     }
 
@@ -1073,6 +1078,7 @@ namespace RadioControlMod
                 return;
             }
 
+            IdleDemo.OnCommand();                     // an accepted command takes the king back from the demo
             GetOrCreateChannel(target).Enqueue(program);
             NotifyDebug("Radio queued: " + command, 2000);
         }
@@ -1254,6 +1260,7 @@ namespace RadioControlMod
                 Vector2.Zero,
                 true
             );
+            IdleDemo.Draw(font);
         }
 
         private static SpriteFont GetFont()

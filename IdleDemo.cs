@@ -1,0 +1,239 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using EntityComponent;
+using HarmonyLib;
+using JumpKing;
+using JumpKing.Controller;
+using JumpKing.Player;
+using JumpKing.Util;
+using Microsoft.Xna.Framework;
+
+namespace RadioControlMod
+{
+    /// <summary>
+    /// Plays a TAS movie while nobody is driving the king: after a stretch with
+    /// no radio command, the king is put at the level's start and the movie's
+    /// keys are fed to him one frame at a time, from the start again just
+    /// before the babe, until a radio command arrives. Ordinary chat does not
+    /// stop it; only a command the radio accepts does.
+    ///
+    /// Experimental, on its own branch. Off unless the file
+    /// eski4869.RadioControlMod.IdleDemo.txt next to this DLL names a movie:
+    ///
+    ///   movie=C:\path\to\movie.txt     (tools/tas's format: "keys count" a line)
+    ///   level=Japan Tour               (the level's title; the demo runs only there)
+    ///   start=32 302 0 1               (where a new game of that level puts the king)
+    ///   loop=16028                     (the movie frame to start over at, before the win)
+    ///   idle_minutes=15
+    ///   resume=restore                 (restore: back to where he was; stay: where the demo left him)
+    ///
+    /// The movie is exact from a new game's state. The king is only taken while
+    /// he stands still with nothing queued, so the tree and body carry nothing
+    /// from before; the attempt's clock is not reset, which only screens with a
+    /// swinging wind would notice.
+    /// </summary>
+    internal static class IdleDemo
+    {
+        private const string FileName = "eski4869.RadioControlMod.IdleDemo.txt";
+
+        private static bool _loaded;
+        private static readonly List<byte> Movie = new List<byte>();
+        private static string _level;
+        private static Vector2 _startPosition = new Vector2(231f, 302f), _startVelocity = new Vector2(0f, 1f);
+        private static int _loop = int.MaxValue;
+        private static double _idleMinutes = 15;
+        private static bool _restore = true;
+
+        private static DateTime _lastCommand = DateTime.UtcNow;
+        private static bool _active;
+        private static int _frame = -1;
+        private static Vector2 _savedPosition, _savedVelocity;
+        private static Harmony _harmony;
+        private static readonly FieldInfo GroundField = AccessTools.Field(typeof(BodyComp), "_is_on_ground");
+
+        public static bool IsActive => _active;
+
+        /// <summary>Called for every command the radio accepts: stop the demo, and restart the idle clock.</summary>
+        public static void OnCommand()
+        {
+            _lastCommand = DateTime.UtcNow;
+            if (_active) Stop(true);
+        }
+
+        /// <summary>Game1.Update prefix, after the radio has taken this frame's command.</summary>
+        public static void BeginFrame()
+        {
+            Load();
+            if (Movie.Count == 0) return;
+            if (!ModEntry.IsEnabled || RadioGameState.IsPaused()) return;
+            PlayerEntity player = EntityManager.instance?.Find<PlayerEntity>();
+            if (player == null) { if (_active) Stop(false); return; }
+
+            if (_active)
+            {
+                if (_frame >= _loop || _frame >= Movie.Count - 1) Place(player);       // from the start again
+                return;
+            }
+
+            if (RadioControlRuntime.IsRunning) { _lastCommand = DateTime.UtcNow; return; }
+            if ((DateTime.UtcNow - _lastCommand).TotalMinutes < _idleMinutes) return;
+            if (!LevelMatches()) return;
+            BodyComp body = player.m_body;
+            if (!body.IsOnGround || body.Velocity.X != 0f) return;                    // only while he stands still,
+            if (body.IsOnBlock(typeof(JumpKing.Level.WaterBlock))) return;            // and not in water (its charge rate is remembered a frame)
+
+            _savedPosition = body.Position;
+            _savedVelocity = body.Velocity;
+            Patch();
+            Place(player);
+            _active = true;
+            EskiUiClient.Notify("TAS demo: send a radio command to take over", 6000);
+        }
+
+        private static void Place(PlayerEntity player)
+        {
+            BodyComp body = player.m_body;
+            body.Position = _startPosition;
+            body.Velocity = _startVelocity;
+            GroundField?.SetValue(body, true);
+            Camera.UpdateCamera(body.GetHitbox().Center);
+            _frame = -1;
+        }
+
+        private static void Stop(bool byCommand)
+        {
+            _active = false;
+            _frame = -1;
+            PlayerEntity player = EntityManager.instance?.Find<PlayerEntity>();
+            if (player == null || !_restore) return;
+            BodyComp body = player.m_body;
+            body.Position = _savedPosition;
+            body.Velocity = _savedVelocity;
+            GroundField?.SetValue(body, true);
+            Camera.UpdateCamera(body.GetHitbox().Center);
+        }
+
+        /// <summary>BodyComp.Update prefix: the player's body starts frame f of the movie.</summary>
+        public static void BodyUpdate(BodyComp __instance)
+        {
+            if (!_active) return;
+            PlayerEntity player = EntityManager.instance?.Find<PlayerEntity>();
+            if (player == null || player.m_body != __instance) return;
+            _frame++;
+        }
+
+        private static byte Pad(int f) => f >= 0 && f < Movie.Count ? Movie[f] : (byte)0;
+
+        public static void ApplyHeld(ref PadState state)
+        {
+            if (!_active || _frame < 0) return;
+            byte p = Pad(_frame);
+            state = new PadState { left = (p & 1) != 0, right = (p & 2) != 0, jump = (p & 4) != 0 };
+        }
+
+        public static void ApplyPressed(ref PadState state)
+        {
+            if (!_active || _frame < 0) return;
+            byte p = Pad(_frame), q = _frame > 0 ? Pad(_frame - 1) : (byte)0;
+            state = new PadState { left = (p & 1) != 0 && (q & 1) == 0, right = (p & 2) != 0 && (q & 2) == 0, jump = (p & 4) != 0 && (q & 4) == 0 };
+        }
+
+        public static void ApplyHeld(ref InputComponent.State state)
+        {
+            if (!_active || _frame < 0) return;
+            byte p = Pad(_frame);
+            state = new InputComponent.State { left = (p & 1) != 0, right = (p & 2) != 0, jump = (p & 4) != 0 };
+        }
+
+        public static void ApplyPressed(ref InputComponent.State state)
+        {
+            if (!_active || _frame < 0) return;
+            byte p = Pad(_frame), q = _frame > 0 ? Pad(_frame - 1) : (byte)0;
+            state = new InputComponent.State { left = (p & 1) != 0 && (q & 1) == 0, right = (p & 2) != 0 && (q & 2) == 0, jump = (p & 4) != 0 && (q & 4) == 0 };
+        }
+
+        public static void Draw(Microsoft.Xna.Framework.Graphics.SpriteFont font)
+        {
+            if (!_active || font == null) return;
+            TextHelper.DrawString(font, "TAS demo", new Vector2(10f, 322f), Color.Gold, Vector2.Zero, true);
+        }
+
+        private static void Patch()
+        {
+            if (_harmony != null) return;
+            _harmony = new Harmony("eski4869.RadioControlMod.IdleDemo");
+            _harmony.Patch(AccessTools.Method(typeof(BodyComp), "Update"), prefix: new HarmonyMethod(typeof(IdleDemo), nameof(BodyUpdate)));
+        }
+
+        private static bool LevelMatches()
+        {
+            if (string.IsNullOrEmpty(_level)) return true;
+            try
+            {
+                string root = Game1.instance?.contentManager?.root;
+                if (string.IsNullOrEmpty(root)) return false;
+                string path = Path.Combine(root, "level_settings.xml");
+                if (!File.Exists(path)) return false;
+                string text = File.ReadAllText(path);
+                int a = text.IndexOf("<title>", StringComparison.Ordinal), b = text.IndexOf("</title>", StringComparison.Ordinal);
+                return a >= 0 && b > a && text.Substring(a + 7, b - a - 7).Trim() == _level;
+            }
+            catch { return false; }
+        }
+
+        private static void Load()
+        {
+            if (_loaded) return;
+            _loaded = true;
+            try
+            {
+                string path = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), FileName);
+                if (!File.Exists(path)) return;
+                var inv = CultureInfo.InvariantCulture;
+                string moviePath = null;
+                foreach (var raw in File.ReadAllLines(path))
+                {
+                    string line = raw.Trim();
+                    if (line.Length == 0 || line.StartsWith("#")) continue;
+                    int eq = line.IndexOf('=');
+                    if (eq < 0) continue;
+                    string key = line.Substring(0, eq).Trim(), value = line.Substring(eq + 1).Trim();
+                    var parts = value.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+                    switch (key)
+                    {
+                        case "movie": moviePath = value; break;
+                        case "level": _level = value; break;
+                        case "start":
+                            _startPosition = new Vector2(float.Parse(parts[0], inv), float.Parse(parts[1], inv));
+                            if (parts.Length >= 4) _startVelocity = new Vector2(float.Parse(parts[2], inv), float.Parse(parts[3], inv));
+                            break;
+                        case "loop": _loop = int.Parse(value, inv); break;
+                        case "idle_minutes": _idleMinutes = double.Parse(value, inv); break;
+                        case "resume": _restore = value != "stay"; break;
+                    }
+                }
+                if (moviePath == null || !File.Exists(moviePath)) return;
+                foreach (var raw in File.ReadAllLines(moviePath))
+                {
+                    string line = raw;
+                    int hash = line.IndexOf('#');
+                    if (hash >= 0) line = line.Substring(0, hash);
+                    var p = line.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+                    if (p.Length == 0) continue;
+                    string keys = p[0].ToUpperInvariant();
+                    byte pad = (byte)((keys.Contains("L") ? 1 : 0) | (keys.Contains("R") ? 2 : 0) | (keys.Contains("J") ? 4 : 0));
+                    int count = p.Length > 1 ? int.Parse(p[1], inv) : 1;
+                    for (int i = 0; i < count; i++) Movie.Add(pad);
+                }
+            }
+            catch (Exception ex)
+            {
+                Movie.Clear();
+                EskiUiClient.Notify("TAS demo settings: " + ex.Message, 6000);
+            }
+        }
+    }
+}
