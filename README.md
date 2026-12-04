@@ -230,12 +230,15 @@ fine) starts the demo now, without the idle wait, or stops it if it plays;
 as the idle start does. `tas_users=` in the settings file limits who may send
 it (names, comma separated; empty lets anyone).
 
-It is off unless `eski4869.RadioControlMod.IdleDemo.txt` sits in the game's
-`Content/JKMods` (where a Workshop update leaves it alone) or next to the DLL;
-`eski4869.RadioControlMod.IdleDemo.example.txt` shows its keys. The
-movie comes from the TAS tools in jump-king-mod-workspace (`tools/tas`), is
-exact from a new game's state, and plays only on the level whose title the
-file names. The demo starts only while the king stands still out of water
+The movie for Japan Tour is built into the DLL (`demo/japan-tour.movie.txt`),
+so on Japan Tour the demo needs nothing placed, and on any other level it never
+starts. `eski4869.RadioControlMod.IdleDemo.txt`, in the game's
+`Content/JKMods` (where a Workshop update leaves it alone) or next to the DLL,
+changes it: `demo=off` turns it off, and the other keys, all optional, are in
+`eski4869.RadioControlMod.IdleDemo.example.txt`. A movie comes from the TAS
+tools in jump-king-mod-workspace (`tools/tas`), is exact from a new game's
+state, and plays only on the level whose title the settings name; a movie of
+another level comes with its own `level`, `start` and `loop`. The demo starts only while the king stands still out of water
 with no command queued, so nothing from before carries into the movie. The
 attempt's clock is not reset, which matters only on screens with a swinging
 wind; the movie for Japan Tour has none.

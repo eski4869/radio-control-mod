@@ -20,17 +20,21 @@ namespace RadioControlMod
     /// before the babe, until a radio command arrives. Ordinary chat does not
     /// stop it; only a command the radio accepts does.
     ///
-    /// Experimental, on its own branch. Off unless the file
-    /// eski4869.RadioControlMod.IdleDemo.txt names a movie; it is looked for in the game's Content/JKMods
-    /// (where a Workshop update leaves it alone), then next to this DLL:
+    /// Experimental, on its own branch. The Japan Tour movie is built into this DLL (demo/japan-tour.movie.txt),
+    /// so on Japan Tour it needs nothing placed. The file eski4869.RadioControlMod.IdleDemo.txt changes it; it
+    /// is looked for in the game's Content/JKMods (where a Workshop update leaves it alone), then next to this
+    /// DLL. Every key is optional; the defaults are these:
     ///
-    ///   movie=C:\path\to\movie.txt     (tools/tas's format: "keys count" a line)
+    ///   demo=on                        (off: no demo at all)
+    ///   movie=                         (a file in tools/tas's format, "keys count" a line; empty: the built-in one)
     ///   level=Japan Tour               (the level's title; the demo runs only there)
     ///   start=32 302 0 1               (where a new game of that level puts the king)
     ///   loop=16028                     (the movie frame to start over at, before the win)
     ///   idle_minutes=15
     ///   resume=stay                    (stay: where the demo left him; restore: back to where he was)
     ///   tas_users=                     (who may send "tas": names, comma separated; empty: anyone)
+    ///
+    /// A movie of another level comes with its own level, start and loop.
     ///
     /// The command "tas" (a leading "!" is fine) starts the demo now, or stops it if it plays; "tas on" and
     /// "tas off" say which. A start waits until the king stands still, as the idle start does.
@@ -43,12 +47,16 @@ namespace RadioControlMod
     internal static class IdleDemo
     {
         private const string FileName = "eski4869.RadioControlMod.IdleDemo.txt";
+        private const string BuiltInMovie = "RadioControlMod.JapanTour.movie.txt";
 
         private static bool _loaded;
+        private static bool _off;
         private static readonly List<byte> Movie = new List<byte>();
-        private static string _level;
-        private static Vector2 _startPosition = new Vector2(231f, 302f), _startVelocity = new Vector2(0f, 1f);
-        private static int _loop = int.MaxValue;
+        // The built-in movie's level: Japan Tour's title, where its new game puts the king, and the frame two
+        // before the game's win check holds (16030), to start over at.
+        private static string _level = "Japan Tour";
+        private static Vector2 _startPosition = new Vector2(32f, 302f), _startVelocity = new Vector2(0f, 1f);
+        private static int _loop = 16028;
         private static double _idleMinutes = 15;
         private static bool _restore = false;                 // the owner's choice (2026-12-04): he stays where the demo left him
 
@@ -67,7 +75,7 @@ namespace RadioControlMod
             if (text != "tas" && text != "tas on" && text != "tas off") return false;
             Load();
             if (TasUsers.Count > 0 && (user == null || !TasUsers.Contains(user.Trim()))) return true;
-            if (Movie.Count == 0) { EskiUiClient.Notify("TAS demo: no movie set", 4000); return true; }
+            if (Movie.Count == 0) { EskiUiClient.Notify(_off ? "TAS demo: off in its settings" : "TAS demo: no movie", 4000); return true; }
             bool on = text == "tas on" || (text == "tas" && !_active && !_startRequested);
             if (on) { _startRequested = true; EskiUiClient.Notify("TAS demo: starting", 3000); }
             else
@@ -242,10 +250,9 @@ namespace RadioControlMod
                 // The game's own Content/JKMods first (a Workshop update leaves it alone), then beside this DLL.
                 string path = Path.Combine(Path.GetDirectoryName(typeof(Game1).Assembly.Location), "Content", "JKMods", FileName);
                 if (!File.Exists(path)) path = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), FileName);
-                if (!File.Exists(path)) return;
                 var inv = CultureInfo.InvariantCulture;
                 string moviePath = null;
-                foreach (var raw in File.ReadAllLines(path))
+                foreach (var raw in File.Exists(path) ? File.ReadAllLines(path) : new string[0])
                 {
                     string line = raw.Trim();
                     if (line.Length == 0 || line.StartsWith("#")) continue;
@@ -255,7 +262,8 @@ namespace RadioControlMod
                     var parts = value.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
                     switch (key)
                     {
-                        case "movie": moviePath = value; break;
+                        case "demo": _off = value.Equals("off", StringComparison.OrdinalIgnoreCase); break;
+                        case "movie": moviePath = value.Length > 0 ? value : null; break;
                         case "level": _level = value; break;
                         case "start":
                             _startPosition = new Vector2(float.Parse(parts[0], inv), float.Parse(parts[1], inv));
@@ -269,8 +277,16 @@ namespace RadioControlMod
                             break;
                     }
                 }
-                if (moviePath == null || !File.Exists(moviePath)) return;
-                foreach (var raw in File.ReadAllLines(moviePath))
+                if (_off) return;
+                string[] lines;
+                if (moviePath != null) lines = File.ReadAllLines(moviePath);
+                else
+                {
+                    using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(BuiltInMovie))
+                    using (var reader = new StreamReader(stream))
+                        lines = reader.ReadToEnd().Split('\n');
+                }
+                foreach (var raw in lines)
                 {
                     string line = raw;
                     int hash = line.IndexOf('#');

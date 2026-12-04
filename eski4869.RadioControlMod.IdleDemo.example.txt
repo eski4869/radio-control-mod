@@ -1,7 +1,11 @@
-# Copy to the game's Content\JKMods (or next to RadioControlMod.dll) as eski4869.RadioControlMod.IdleDemo.txt
-# to turn the TAS demo on.
-# The movie is a tools/tas movie of the level (jump-king-mod-workspace: tools/tas/solve.py, verify_pads.py).
-movie=C:\path\to\japan_movie.txt
+# Optional. The TAS demo plays Japan Tour's movie, built into the DLL, with no file at all.
+# To change it, copy this to the game's Content\JKMods (or next to RadioControlMod.dll) as
+# eski4869.RadioControlMod.IdleDemo.txt and keep only the lines you change. The values below are the defaults.
+# off: no demo at all
+demo=on
+# empty: the built-in Japan Tour movie. Another movie is a tools/tas movie of its level
+# (jump-king-mod-workspace: tools/tas/solve.py, verify_pads.py), and comes with its own level, start and loop.
+movie=
 level=Japan Tour
 start=32 302 0 1
 # the game's win check holds on movie frame 16030; start over two frames before it
