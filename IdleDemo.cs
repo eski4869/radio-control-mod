@@ -29,6 +29,10 @@ namespace RadioControlMod
     ///   loop=16028                     (the movie frame to start over at, before the win)
     ///   idle_minutes=15
     ///   resume=stay                    (stay: where the demo left him; restore: back to where he was)
+    ///   tas_users=                     (who may send "tas": names, comma separated; empty: anyone)
+    ///
+    /// The command "tas" (a leading "!" is fine) starts the demo now, or stops it if it plays; "tas on" and
+    /// "tas off" say which. A start waits until the king stands still, as the idle start does.
     ///
     /// The movie is exact from a new game's state. The king is only taken while
     /// he stands still with nothing queued, so the tree and body carry nothing
@@ -48,6 +52,31 @@ namespace RadioControlMod
         private static bool _restore = false;                 // the owner's choice (2026-12-04): he stays where the demo left him
 
         private static DateTime _lastCommand = DateTime.UtcNow;
+        private static bool _startRequested;
+        private static readonly HashSet<string> TasUsers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// The "tas" command. Returns false when the text is not one, so the radio reads it as usual; true when
+        /// it was (handled, or refused for a user not allowed).
+        /// </summary>
+        public static bool TryCommand(string command, string user)
+        {
+            string text = (command ?? string.Empty).Trim().ToLowerInvariant();
+            if (text.StartsWith("!")) text = text.Substring(1).Trim();
+            if (text != "tas" && text != "tas on" && text != "tas off") return false;
+            Load();
+            if (TasUsers.Count > 0 && (user == null || !TasUsers.Contains(user.Trim()))) return true;
+            if (Movie.Count == 0) { EskiUiClient.Notify("TAS demo: no movie set", 4000); return true; }
+            bool on = text == "tas on" || (text == "tas" && !_active && !_startRequested);
+            if (on) { _startRequested = true; EskiUiClient.Notify("TAS demo: starting", 3000); }
+            else
+            {
+                _startRequested = false;
+                _lastCommand = DateTime.UtcNow;
+                if (_active) { Stop(false); EskiUiClient.Notify("TAS demo: off", 3000); }
+            }
+            return true;
+        }
         private static bool _active;
         private static int _frame = -1;
         private static Vector2 _savedPosition, _savedVelocity;
@@ -97,7 +126,7 @@ namespace RadioControlMod
             }
 
             if (RadioControlRuntime.IsRunning) { _lastCommand = DateTime.UtcNow; return; }
-            if ((DateTime.UtcNow - _lastCommand).TotalMinutes < _idleMinutes) return;
+            if (!_startRequested && (DateTime.UtcNow - _lastCommand).TotalMinutes < _idleMinutes) return;
             if (!LevelMatches()) return;
             BodyComp body = player.m_body;
             if (!body.IsOnGround || body.Velocity.X != 0f) return;                    // only while he stands still,
@@ -108,6 +137,7 @@ namespace RadioControlMod
             Patch();
             Place(player);
             _active = true;
+            _startRequested = false;
             EskiUiClient.Notify("TAS demo: send a radio command to take over", 6000);
         }
 
@@ -231,6 +261,9 @@ namespace RadioControlMod
                         case "loop": _loop = int.Parse(value, inv); break;
                         case "idle_minutes": _idleMinutes = double.Parse(value, inv); break;
                         case "resume": _restore = value == "restore"; break;
+                        case "tas_users":
+                            foreach (var name in value.Split(',')) if (name.Trim().Length > 0) TasUsers.Add(name.Trim());
+                            break;
                     }
                 }
                 if (moviePath == null || !File.Exists(moviePath)) return;

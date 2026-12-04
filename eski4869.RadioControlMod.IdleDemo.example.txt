@@ -9,3 +9,5 @@ idle_minutes=15
 # stay: where the demo left him (a command that comes while he charges waits for the jump);
 # restore: back to where he stood when the demo began
 resume=stay
+# who may send "tas" (start or stop the demo by hand): names, comma separated; empty lets anyone
+tas_users=

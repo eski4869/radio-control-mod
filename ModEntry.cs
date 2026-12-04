@@ -1073,6 +1073,7 @@ namespace RadioControlMod
 
             string user;
             parameters.TryGetValue("user", out user);
+            if (IdleDemo.TryCommand(command, user)) return;       // "tas": the TAS demo on or off
             PlayerEntity target = PlayerResolver.Resolve(user);
             if (target == null)
             {

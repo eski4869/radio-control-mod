@@ -224,6 +224,12 @@ on the ground waits for that jump to go (at most 36 frames, 72 in water):
 handing over mid-charge would let go of jump and fire whatever charge he has.
 A gold "TAS demo" label shows while it plays.
 
+The command `tas` (sent to the `radio_control` target; a leading `!` is
+fine) starts the demo now, without the idle wait, or stops it if it plays;
+`tas on` and `tas off` say which. A start waits until the king stands still,
+as the idle start does. `tas_users=` in the settings file limits who may send
+it (names, comma separated; empty lets anyone).
+
 It is off unless `eski4869.RadioControlMod.IdleDemo.txt` sits next to the
 DLL; `eski4869.RadioControlMod.IdleDemo.example.txt` shows its keys. The
 movie comes from the TAS tools in jump-king-mod-workspace (`tools/tas`), is
