@@ -462,7 +462,13 @@ namespace RadioControlMod
                 string.IsNullOrWhiteSpace(_command))
             {
                 _command = null;
+                return;
             }
+
+            // The TAS demo writes the whole pad while it plays, which would wipe
+            // this press (a restart, say); it stops here, before any pad is read
+            // this frame.
+            IdleDemo.OnCommand();
         }
 
         public static void ApplyPressed(ref PadState state)
@@ -957,6 +963,11 @@ namespace RadioControlMod
         {
             get
             {
+                if (_deferredProgram != null)
+                {
+                    return true;
+                }
+
                 for (int i = 0; i < Channels.Count; i++)
                 {
                     if (Channels[i].IsRunning)
@@ -1012,6 +1023,8 @@ namespace RadioControlMod
 
         public static void Stop()
         {
+            _deferredTarget = null;
+            _deferredProgram = null;
             RadioVirtualInput.ClearAll();
             for (int i = 0; i < Channels.Count; i++)
             {
@@ -1043,9 +1056,52 @@ namespace RadioControlMod
             EskiUiClient.Notify(error, 6000);
         }
 
-        // A command accepted while the TAS demo's king charges waits here until the charge is let go.
+        // A command accepted while the TAS demo plays waits here until its king can use it (see TryHandOver).
         private static PlayerEntity _deferredTarget;
         private static RadioProgram _deferredProgram;
+        private static int _deferredFrames, _readyFrames;
+        private const int MaxDeferredFrames = 600;   // ten seconds; no fall in the demo lasts that long
+
+        /// <summary>
+        /// Gives the waiting program to its king once he can use it, and says whether it has.
+        ///
+        /// First the demo's charge is let go: letting go of jump for it would fire a jump of whatever charge he
+        /// has. Then the demo stops, and the program waits until the king has stood two frames on the ground
+        /// (sand counts), past the half second of a splat that ignores keys. Started in the air, a program's
+        /// jump is spent there: the game keeps a jump press only while it is held, so the 35 frames of a "j"
+        /// mostly run out before the landing, or what is left of them charges a weak jump. The second frame lets
+        /// the game decide, on its first frame down, whether the landing is a splat.
+        /// </summary>
+        private static bool TryHandOver()
+        {
+            if (IdleDemo.IsActive)
+            {
+                if (!IdleDemo.HandOverReady)
+                {
+                    IdleDemo.Touch();
+                    return false;
+                }
+
+                IdleDemo.OnCommand();
+            }
+
+            bool alive = _deferredTarget != null && _deferredTarget.IsAlive;
+            _deferredFrames++;
+            _readyFrames = alive && IdleDemo.CanTakeProgram(_deferredTarget) ? _readyFrames + 1 : 0;
+            if (alive && _readyFrames < 2 && _deferredFrames < MaxDeferredFrames)
+            {
+                return false;
+            }
+
+            if (alive)
+            {
+                GetOrCreateChannel(_deferredTarget).Enqueue(_deferredProgram);
+            }
+
+            _deferredTarget = null;
+            _deferredProgram = null;
+            return true;
+        }
 
         private static void DispatchOnePendingCommand()
         {
@@ -1054,10 +1110,7 @@ namespace RadioControlMod
 
             if (_deferredProgram != null)
             {
-                if (!IdleDemo.HandOverReady) return;
-                IdleDemo.OnCommand();
-                if (_deferredTarget != null && _deferredTarget.IsAlive) GetOrCreateChannel(_deferredTarget).Enqueue(_deferredProgram);
-                _deferredTarget = null; _deferredProgram = null;
+                TryHandOver();
                 return;
             }
 
@@ -1092,13 +1145,18 @@ namespace RadioControlMod
                 return;
             }
 
-            if (!IdleDemo.HandOverReady)              // the demo's king is charging: let the charge go first
+            if (IdleDemo.IsActive)                    // the demo has the king: he gets the program when he can use it
             {
-                _deferredTarget = target; _deferredProgram = program;
-                IdleDemo.Touch();
+                _deferredTarget = target;
+                _deferredProgram = program;
+                _deferredFrames = 0;
+                _readyFrames = 0;
+                TryHandOver();
+                NotifyDebug("Radio queued after the TAS demo: " + command, 2000);
                 return;
             }
-            IdleDemo.OnCommand();                     // an accepted command takes the king back from the demo
+
+            IdleDemo.OnCommand();                     // an accepted command restarts the idle clock
             GetOrCreateChannel(target).Enqueue(program);
             NotifyDebug("Radio queued: " + command, 2000);
         }

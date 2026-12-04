@@ -18,7 +18,10 @@ namespace RadioControlMod
     /// no radio command, the king is put at the level's start and the movie's
     /// keys are fed to him one frame at a time, from the start again just
     /// before the babe, until a radio command arrives. Ordinary chat does not
-    /// stop it; only a command the radio accepts does.
+    /// stop it; only a command the radio accepts does. A menu command (restart,
+    /// space, esc...) stops it at once and then takes effect; a radio program
+    /// stops it, then waits until the king is on the ground to start, so its
+    /// jump is not spent in the air.
     ///
     /// Experimental, on its own branch. The Japan Tour movie is built into this DLL (demo/japan-tour.movie.txt),
     /// so on Japan Tour it needs nothing placed. The file eski4869.RadioControlMod.IdleDemo.txt changes it; it
@@ -112,6 +115,24 @@ namespace RadioControlMod
         /// <summary>A command came while the demo charges: keep the idle clock from running out meanwhile.</summary>
         public static void Touch() => _lastCommand = DateTime.UtcNow;
 
+        private static readonly FieldInfo SplatField = AccessTools.Field(typeof(PlayerEntity), "m_fail_state");
+        private static readonly FieldInfo SplatWaitDoneField = AccessTools.Field(typeof(FailState), "m_wait_done");
+
+        /// <summary>
+        /// Whether the king can use a radio program now: on the ground (sand counts, as the game's own ground
+        /// check counts it), and not in the half second of a splat that ignores every key. After that half second
+        /// a key gets him up, as it does for a player.
+        /// </summary>
+        public static bool CanTakeProgram(PlayerEntity player)
+        {
+            if (player == null) return true;
+            BodyComp body = player.m_body;
+            if (!body.IsOnGround && !body.IsOnBlock(typeof(JumpKing.Level.SandBlock))) return false;
+            FailState splat = SplatField?.GetValue(player) as FailState;
+            if (splat == null || !splat.IsRunning()) return true;
+            return !(SplatWaitDoneField?.GetValue(splat) is bool done) || done;
+        }
+
         /// <summary>Called for every command the radio accepts: stop the demo, and restart the idle clock.</summary>
         public static void OnCommand()
         {
@@ -124,7 +145,8 @@ namespace RadioControlMod
         {
             Load();
             if (Movie.Count == 0) return;
-            if (!ModEntry.IsEnabled || RadioGameState.IsPaused()) return;
+            if (!ModEntry.IsEnabled) { if (_active) Stop(false); return; }        // Radio Control turned off: so is its demo
+            if (RadioGameState.IsPaused()) return;
             PlayerEntity player = EntityManager.instance?.Find<PlayerEntity>();
             if (player == null) { if (_active) Stop(false); return; }
 

@@ -11,7 +11,7 @@ start=32 302 0 1
 # the game's win check holds on movie frame 16030; start over two frames before it
 loop=16028
 idle_minutes=15
-# stay: where the demo left him (a command that comes while he charges waits for the jump);
+# stay: where the demo left him (a radio program waits for a charge's jump to go, then for him to land);
 # restore: back to where he stood when the demo began
 resume=stay
 # who may send "tas" (start or stop the demo by hand): names, comma separated; empty lets anyone

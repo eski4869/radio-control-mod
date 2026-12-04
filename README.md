@@ -219,10 +219,23 @@ starting over just before the babe so the ending never triggers. The next
 command the radio accepts stops it; ordinary chat does not, since only
 commands that parse reach the radio. The king stays where the demo left him
 (`resume=stay`, the default), or goes back to where he stood when the demo
-began (`resume=restore`). A command that comes while the demo's king charges
-on the ground waits for that jump to go (at most 36 frames, 72 in water):
-handing over mid-charge would let go of jump and fire whatever charge he has.
-A gold "TAS demo" label shows while it plays.
+began (`resume=restore`).
+
+A menu command (`menu_control`: restart, space, esc and the rest) stops the
+demo at once and then takes effect; while the demo plays it writes the whole
+pad, which would otherwise wipe the press. A radio program stops the demo and
+then waits until the king can use it, so that a `j` does jump:
+
+- while the demo's king charges on the ground, the demo plays on until that
+  jump goes (at most 36 frames, 72 in water): stopping mid-charge would let
+  go of jump and fire whatever charge he has;
+- then the demo stops, and the program waits for the king to land and stand
+  two frames, and to get past the half second of a splat that ignores keys.
+  The game keeps a jump press only while it is held, so a program started in
+  the air would spend its jump there. After ten seconds it starts anyway.
+
+Turning Radio Control off stops the demo too. A gold "TAS demo" label shows
+while it plays.
 
 The command `tas` (sent to the `radio_control` target; a leading `!` is
 fine) starts the demo now, without the idle wait, or stops it if it plays;
