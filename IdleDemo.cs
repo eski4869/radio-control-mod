@@ -21,7 +21,8 @@ namespace RadioControlMod
     /// stop it; only a command the radio accepts does.
     ///
     /// Experimental, on its own branch. Off unless the file
-    /// eski4869.RadioControlMod.IdleDemo.txt next to this DLL names a movie:
+    /// eski4869.RadioControlMod.IdleDemo.txt names a movie; it is looked for in the game's Content/JKMods
+    /// (where a Workshop update leaves it alone), then next to this DLL:
     ///
     ///   movie=C:\path\to\movie.txt     (tools/tas's format: "keys count" a line)
     ///   level=Japan Tour               (the level's title; the demo runs only there)
@@ -238,7 +239,9 @@ namespace RadioControlMod
             _loaded = true;
             try
             {
-                string path = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), FileName);
+                // The game's own Content/JKMods first (a Workshop update leaves it alone), then beside this DLL.
+                string path = Path.Combine(Path.GetDirectoryName(typeof(Game1).Assembly.Location), "Content", "JKMods", FileName);
+                if (!File.Exists(path)) path = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), FileName);
                 if (!File.Exists(path)) return;
                 var inv = CultureInfo.InvariantCulture;
                 string moviePath = null;

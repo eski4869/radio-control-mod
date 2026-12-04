@@ -230,8 +230,9 @@ fine) starts the demo now, without the idle wait, or stops it if it plays;
 as the idle start does. `tas_users=` in the settings file limits who may send
 it (names, comma separated; empty lets anyone).
 
-It is off unless `eski4869.RadioControlMod.IdleDemo.txt` sits next to the
-DLL; `eski4869.RadioControlMod.IdleDemo.example.txt` shows its keys. The
+It is off unless `eski4869.RadioControlMod.IdleDemo.txt` sits in the game's
+`Content/JKMods` (where a Workshop update leaves it alone) or next to the DLL;
+`eski4869.RadioControlMod.IdleDemo.example.txt` shows its keys. The
 movie comes from the TAS tools in jump-king-mod-workspace (`tools/tas`), is
 exact from a new game's state, and plays only on the level whose title the
 file names. The demo starts only while the king stands still out of water
