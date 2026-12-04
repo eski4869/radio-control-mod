@@ -6,5 +6,6 @@ start=32 302 0 1
 # the game's win check holds on movie frame 16030; start over two frames before it
 loop=16028
 idle_minutes=15
-# restore: back to where he stood when the demo began; stay: where the demo left him
-resume=restore
+# stay: where the demo left him (a command that comes while he charges waits for the jump);
+# restore: back to where he stood when the demo began
+resume=stay

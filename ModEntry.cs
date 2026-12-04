@@ -1043,10 +1043,23 @@ namespace RadioControlMod
             EskiUiClient.Notify(error, 6000);
         }
 
+        // A command accepted while the TAS demo's king charges waits here until the charge is let go.
+        private static PlayerEntity _deferredTarget;
+        private static RadioProgram _deferredProgram;
+
         private static void DispatchOnePendingCommand()
         {
             IReadOnlyDictionary<string, string> parameters;
             string command;
+
+            if (_deferredProgram != null)
+            {
+                if (!IdleDemo.HandOverReady) return;
+                IdleDemo.OnCommand();
+                if (_deferredTarget != null && _deferredTarget.IsAlive) GetOrCreateChannel(_deferredTarget).Enqueue(_deferredProgram);
+                _deferredTarget = null; _deferredProgram = null;
+                return;
+            }
 
             if (!BrokerCommandClient.TryDequeue(
                 ModEntry.CommandTarget,
@@ -1078,6 +1091,12 @@ namespace RadioControlMod
                 return;
             }
 
+            if (!IdleDemo.HandOverReady)              // the demo's king is charging: let the charge go first
+            {
+                _deferredTarget = target; _deferredProgram = program;
+                IdleDemo.Touch();
+                return;
+            }
             IdleDemo.OnCommand();                     // an accepted command takes the king back from the demo
             GetOrCreateChannel(target).Enqueue(program);
             NotifyDebug("Radio queued: " + command, 2000);

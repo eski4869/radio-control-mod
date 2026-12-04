@@ -216,10 +216,13 @@ dotnet test RadioControlMod.Tests/RadioControlMod.Tests.csproj
 When no radio command has been accepted for a while (15 minutes by default),
 the king is put at the level's start and a TAS movie plays, frame by frame,
 starting over just before the babe so the ending never triggers. The next
-command the radio accepts stops it at once; ordinary chat does not, since
-only commands that parse reach the radio. The king then goes back to where
-he stood when the demo began (`resume=restore`), or stays where the demo left
-him (`resume=stay`). A gold "TAS demo" label shows while it plays.
+command the radio accepts stops it; ordinary chat does not, since only
+commands that parse reach the radio. The king stays where the demo left him
+(`resume=stay`, the default), or goes back to where he stood when the demo
+began (`resume=restore`). A command that comes while the demo's king charges
+on the ground waits for that jump to go (at most 36 frames, 72 in water):
+handing over mid-charge would let go of jump and fire whatever charge he has.
+A gold "TAS demo" label shows while it plays.
 
 It is off unless `eski4869.RadioControlMod.IdleDemo.txt` sits next to the
 DLL; `eski4869.RadioControlMod.IdleDemo.example.txt` shows its keys. The

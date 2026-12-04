@@ -28,7 +28,7 @@ namespace RadioControlMod
     ///   start=32 302 0 1               (where a new game of that level puts the king)
     ///   loop=16028                     (the movie frame to start over at, before the win)
     ///   idle_minutes=15
-    ///   resume=restore                 (restore: back to where he was; stay: where the demo left him)
+    ///   resume=stay                    (stay: where the demo left him; restore: back to where he was)
     ///
     /// The movie is exact from a new game's state. The king is only taken while
     /// he stands still with nothing queued, so the tree and body carry nothing
@@ -45,7 +45,7 @@ namespace RadioControlMod
         private static Vector2 _startPosition = new Vector2(231f, 302f), _startVelocity = new Vector2(0f, 1f);
         private static int _loop = int.MaxValue;
         private static double _idleMinutes = 15;
-        private static bool _restore = true;
+        private static bool _restore = false;                 // the owner's choice (2026-12-04): he stays where the demo left him
 
         private static DateTime _lastCommand = DateTime.UtcNow;
         private static bool _active;
@@ -55,6 +55,24 @@ namespace RadioControlMod
         private static readonly FieldInfo GroundField = AccessTools.Field(typeof(BodyComp), "_is_on_ground");
 
         public static bool IsActive => _active;
+
+        /// <summary>
+        /// Whether a command can take the king now. Not while the demo's king charges on the ground: letting go
+        /// of jump there would fire a jump of whatever charge he has. A command that comes then waits for the
+        /// charge's own release (at most 36 frames, 72 in water).
+        /// </summary>
+        public static bool HandOverReady
+        {
+            get
+            {
+                if (!_active || _frame < 0) return true;
+                PlayerEntity player = EntityManager.instance?.Find<PlayerEntity>();
+                return player == null || !player.m_body.IsOnGround || (Pad(_frame) & 4) == 0;
+            }
+        }
+
+        /// <summary>A command came while the demo charges: keep the idle clock from running out meanwhile.</summary>
+        public static void Touch() => _lastCommand = DateTime.UtcNow;
 
         /// <summary>Called for every command the radio accepts: stop the demo, and restart the idle clock.</summary>
         public static void OnCommand()
@@ -212,7 +230,7 @@ namespace RadioControlMod
                             break;
                         case "loop": _loop = int.Parse(value, inv); break;
                         case "idle_minutes": _idleMinutes = double.Parse(value, inv); break;
-                        case "resume": _restore = value != "stay"; break;
+                        case "resume": _restore = value == "restore"; break;
                     }
                 }
                 if (moviePath == null || !File.Exists(moviePath)) return;
